@@ -13,10 +13,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class PaymentProcessorTest {
+
+    private static final DateTimeFormatter EXPIRY_FORMAT = DateTimeFormatter.ofPattern("MM/yy");
+    private static final String FUTURE_EXPIRY = YearMonth.now().plusYears(2).format(EXPIRY_FORMAT);
+    private static final String PAST_EXPIRY = YearMonth.now().minusMonths(1).format(EXPIRY_FORMAT);
 
     private PaymentProcessor processor;
 
@@ -42,7 +48,7 @@ class PaymentProcessorTest {
 
     @Test
     void testValidCardPaymentAndRefund() {
-        CardPayment card = new CardPayment("4111111111111234", "123", "12/28", new BigDecimal("5000"));
+        CardPayment card = new CardPayment("4111111111111234", "123", FUTURE_EXPIRY, new BigDecimal("5000"));
         PaymentReceipt receipt = processor.process(card, new BigDecimal("1500"));
 
         assertEquals(PaymentStatus.SUCCESS, receipt.status());
@@ -54,8 +60,22 @@ class PaymentProcessorTest {
     }
 
     @Test
+    void testRefundFailsForDifferentCard() {
+        CardPayment cardA = new CardPayment("4111111111111234", "123", FUTURE_EXPIRY, new BigDecimal("5000"));
+        CardPayment cardB = new CardPayment("5222222222225678", "456", FUTURE_EXPIRY, new BigDecimal("5000"));
+
+        PaymentReceipt receipt = processor.process(cardA, new BigDecimal("1500"));
+        assertEquals(PaymentStatus.SUCCESS, receipt.status());
+
+        PaymentReceipt refundReceipt = processor.processRefund(cardB, receipt.transactionId(), new BigDecimal("500"));
+        assertEquals(PaymentStatus.FAILED, refundReceipt.status());
+        assertEquals(new BigDecimal("3500"), cardA.getAvailableBalance());
+        assertEquals(new BigDecimal("5000"), cardB.getAvailableBalance());
+    }
+
+    @Test
     void testRefundFailsForUnknownTransactionId() {
-        CardPayment card = new CardPayment("4111111111111234", "123", "12/28", new BigDecimal("5000"));
+        CardPayment card = new CardPayment("4111111111111234", "123", FUTURE_EXPIRY, new BigDecimal("5000"));
         PaymentReceipt refundReceipt = processor.processRefund(card, "CARD-UNKNOWN1", new BigDecimal("500"));
 
         assertEquals(PaymentStatus.FAILED, refundReceipt.status());
@@ -64,7 +84,7 @@ class PaymentProcessorTest {
 
     @Test
     void testRefundFailsForFailedTransaction() {
-        CardPayment card = new CardPayment("4111111111111234", "123", "12/28", new BigDecimal("1000"));
+        CardPayment card = new CardPayment("4111111111111234", "123", FUTURE_EXPIRY, new BigDecimal("1000"));
         PaymentReceipt failedPayment = processor.process(card, new BigDecimal("5000"));
 
         assertEquals(PaymentStatus.FAILED, failedPayment.status());
@@ -76,7 +96,7 @@ class PaymentProcessorTest {
 
     @Test
     void testRefundFailsWhenAmountExceedsOriginal() {
-        CardPayment card = new CardPayment("4111111111111234", "123", "12/28", new BigDecimal("5000"));
+        CardPayment card = new CardPayment("4111111111111234", "123", FUTURE_EXPIRY, new BigDecimal("5000"));
         PaymentReceipt receipt = processor.process(card, new BigDecimal("1000"));
 
         PaymentReceipt refundReceipt = processor.processRefund(card, receipt.transactionId(), new BigDecimal("1500"));
@@ -86,7 +106,7 @@ class PaymentProcessorTest {
 
     @Test
     void testDuplicateRefundIsRejected() {
-        CardPayment card = new CardPayment("4111111111111234", "123", "12/28", new BigDecimal("5000"));
+        CardPayment card = new CardPayment("4111111111111234", "123", FUTURE_EXPIRY, new BigDecimal("5000"));
         PaymentReceipt receipt = processor.process(card, new BigDecimal("1500"));
 
         PaymentReceipt firstRefund = processor.processRefund(card, receipt.transactionId(), new BigDecimal("500"));
@@ -101,6 +121,12 @@ class PaymentProcessorTest {
     void testInvalidCardDetailsThrowsException() {
         CardPayment invalidCard = new CardPayment("12345", "12", "99/99", new BigDecimal("1000"));
         assertThrows(InvalidPaymentDetailsException.class, () -> invalidCard.pay(new BigDecimal("100")));
+    }
+
+    @Test
+    void testExpiredCardThrowsException() {
+        CardPayment expiredCard = new CardPayment("4111111111111234", "123", PAST_EXPIRY, new BigDecimal("5000"));
+        assertThrows(InvalidPaymentDetailsException.class, () -> expiredCard.pay(new BigDecimal("500")));
     }
 
     @Test
@@ -131,10 +157,5 @@ class PaymentProcessorTest {
     void testNegativeAmountThrowsException() {
         UpiPayment upi = new UpiPayment("biswajit@okaxis", new BigDecimal("5000"));
         assertThrows(InvalidPaymentDetailsException.class, () -> upi.pay(new BigDecimal("-50")));
-    }
-    @Test
-    void testExpiredCardThrowsException() {
-        CardPayment expiredCard = new CardPayment("4111111111111234", "123", "01/20", new BigDecimal("5000"));
-        assertThrows(InvalidPaymentDetailsException.class, () -> expiredCard.pay(new BigDecimal("500")));
     }
 }
