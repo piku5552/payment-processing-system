@@ -10,8 +10,9 @@ A modular, object-oriented **Payment Processing System** built in Java (Maven) a
 - **Multiple Payment Methods:** Cash, Card, UPI, and Online NetBanking.
 - **Abstraction & Multiple Interfaces:** Uses `PaymentMethod` and `Refundable` interfaces alongside an `AbstractPayment` template class.
 - **Validation & Custom Exceptions:** Validates card numbers, CVV, non-expired expiry dates, UPI IDs, OTPs, transfer limits, and balances using custom exceptions (`InvalidPaymentDetailsException`, `InsufficientFundsException`, `PaymentProcessingException`).
-- **Safe Refund & Transaction Handling:** Tracks transactions by ID in `PaymentProcessor` to verify transaction existence, success status, refund amount bounds, and prevent duplicate refunds, with `try-catch-finally` transaction logging.
-- **Unit Testing:** Covered with 13 JUnit 5 test cases.
+- **Safe Refund & Transaction Handling:** Tracks transactions by ID and masked `payerId` in `PaymentProcessor` to verify transaction existence, success status, payer ownership, and refund amount bounds, with `try-catch-finally` transaction logging.
+- **Refund Policy (Design Decision):** One refund per transaction — once a full or partial refund is issued for a transaction ID, subsequent refund requests for that transaction are rejected.
+- **Unit Testing:** Covered with 14 JUnit 5 test cases using dynamic expiry dates.
 
 ## UML Class Diagram
 
@@ -22,6 +23,7 @@ classDiagram
         +validateDetails() void
         +pay(BigDecimal amount) PaymentReceipt
         +getMethodName() String
+        +getPayerId() String
     }
 
     class Refundable {
@@ -40,6 +42,7 @@ classDiagram
         <<record>>
         +String transactionId
         +String paymentMethod
+        +String payerId
         +BigDecimal amount
         +PaymentStatus status
         +LocalDateTime timestamp
