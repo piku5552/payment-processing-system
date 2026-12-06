@@ -9,8 +9,12 @@ import com.ngsh.payment.service.AbstractPayment;
 import com.ngsh.payment.service.Refundable;
 
 import java.math.BigDecimal;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
 
 public class CardPayment extends AbstractPayment implements Refundable {
+    private static final DateTimeFormatter EXPIRY_FORMATTER = DateTimeFormatter.ofPattern("MM/yy");
+
     private final String cardNumber;
     private final String cvv;
     private final String expiry; // MM/YY
@@ -33,6 +37,10 @@ public class CardPayment extends AbstractPayment implements Refundable {
         }
         if (expiry == null || !expiry.matches("(0[1-9]|1[0-2])/\\d{2}")) {
             throw new InvalidPaymentDetailsException("Expiry must be in MM/YY format.");
+        }
+        YearMonth expiryMonth = YearMonth.parse(expiry, EXPIRY_FORMATTER);
+        if (expiryMonth.isBefore(YearMonth.now())) {
+            throw new InvalidPaymentDetailsException("Card has expired.");
         }
     }
 

@@ -132,4 +132,9 @@ class PaymentProcessorTest {
         UpiPayment upi = new UpiPayment("biswajit@okaxis", new BigDecimal("5000"));
         assertThrows(InvalidPaymentDetailsException.class, () -> upi.pay(new BigDecimal("-50")));
     }
+    @Test
+    void testExpiredCardThrowsException() {
+        CardPayment expiredCard = new CardPayment("4111111111111234", "123", "01/20", new BigDecimal("5000"));
+        assertThrows(InvalidPaymentDetailsException.class, () -> expiredCard.pay(new BigDecimal("500")));
+    }
 }
