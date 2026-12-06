@@ -8,4 +8,7 @@ public interface PaymentMethod {
     void validateDetails() throws PaymentProcessingException;
     PaymentReceipt pay(BigDecimal amount) throws PaymentProcessingException;
     String getMethodName();
+    default String getPayerId() {
+        return getMethodName();
+    }
 }

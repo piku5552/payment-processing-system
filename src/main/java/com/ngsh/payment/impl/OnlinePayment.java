@@ -63,4 +63,12 @@ public class OnlinePayment extends AbstractPayment implements Refundable {
     public String getMethodName() {
         return "ONLINE_BANKING";
     }
+
+    @Override
+    public String getPayerId() {
+        if (accountNumber == null || accountNumber.length() < 4) {
+            return "ONLINE-INVALID";
+        }
+        return "NET-" + bankName + "-****" + accountNumber.substring(accountNumber.length() - 4);
+    }
 }

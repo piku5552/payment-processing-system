@@ -71,4 +71,12 @@ public class CardPayment extends AbstractPayment implements Refundable {
     public String getMethodName() {
         return "CARD";
     }
+
+    @Override
+    public String getPayerId() {
+        if (cardNumber == null || cardNumber.length() < 8) {
+            return "CARD-INVALID";
+        }
+        return "CARD-" + cardNumber.substring(0, 4) + "****" + cardNumber.substring(cardNumber.length() - 4);
+    }
 }

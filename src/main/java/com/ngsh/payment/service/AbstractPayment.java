@@ -21,8 +21,8 @@ public abstract class AbstractPayment implements PaymentMethod {
         return prefix + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
     }
 
-    protected PaymentReceipt createReceipt(String txnId, BigDecimal amount, PaymentStatus status, String msg) {
-        return new PaymentReceipt(txnId, getMethodName(), amount, status, LocalDateTime.now(), msg);
+    protected PaymentReceipt createReceipt(String txnId, BigDecimal amount, PaymentStatus status, String message) {
+        return new PaymentReceipt(txnId, getMethodName(), getPayerId(), amount, status, LocalDateTime.now(), message);
     }
 
     @Override

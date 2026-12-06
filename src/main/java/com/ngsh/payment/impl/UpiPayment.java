@@ -57,4 +57,9 @@ public class UpiPayment extends AbstractPayment implements Refundable {
     public String getMethodName() {
         return "UPI";
     }
+
+    @Override
+    public String getPayerId() {
+        return (upiId == null || upiId.isBlank()) ? "UPI-INVALID" : "UPI-" + upiId;
+    }
 }
