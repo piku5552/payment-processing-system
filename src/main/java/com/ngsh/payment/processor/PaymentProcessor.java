@@ -10,23 +10,33 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 public class PaymentProcessor {
     private final List<PaymentReceipt> transactionHistory = new ArrayList<>();
+    private final Map<String, PaymentReceipt> receiptsById = new HashMap<>();
+    private final Set<String> refundedTransactionIds = new HashSet<>();
 
     public PaymentReceipt process(PaymentMethod method, BigDecimal amount) {
         System.out.println("\n--- Initiating " + method.getMethodName() + " Payment of INR " + amount + " ---");
         try {
             PaymentReceipt receipt = method.pay(amount);
             transactionHistory.add(receipt);
+            receiptsById.put(receipt.transactionId(), receipt);
             System.out.println("SUCCESS: " + receipt.message() + " [Txn ID: " + receipt.transactionId() + "]");
             return receipt;
         } catch (PaymentProcessingException e) {
+            String failedTxnId = "FAIL-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
             PaymentReceipt failedReceipt = new PaymentReceipt(
-                    "FAILED", method.getMethodName(), amount, PaymentStatus.FAILED,
+                    failedTxnId, method.getMethodName(), amount, PaymentStatus.FAILED,
                     LocalDateTime.now(), e.getMessage());
             transactionHistory.add(failedReceipt);
+            receiptsById.put(failedTxnId, failedReceipt);
             System.out.println("FAILED: " + e.getMessage());
             return failedReceipt;
         } finally {
@@ -36,20 +46,51 @@ public class PaymentProcessor {
 
     public PaymentReceipt processRefund(PaymentMethod method, String transactionId, BigDecimal amount) {
         if (!(method instanceof Refundable refundable)) {
-            System.out.println("REFUND REJECTED: " + method.getMethodName() + " does not support refunds.");
-            return new PaymentReceipt(transactionId, method.getMethodName(), amount,
-                    PaymentStatus.FAILED, LocalDateTime.now(), "Refund not supported for " + method.getMethodName());
+            return rejectRefund(transactionId, method.getMethodName(), amount,
+                    "Refund not supported for " + method.getMethodName());
         }
+
+        PaymentReceipt original = receiptsById.get(transactionId);
+        if (original == null) {
+            return rejectRefund(transactionId, method.getMethodName(), amount,
+                    "Transaction not found: " + transactionId);
+        }
+        if (original.status() != PaymentStatus.SUCCESS) {
+            return rejectRefund(transactionId, method.getMethodName(), amount,
+                    "Only successful transactions can be refunded.");
+        }
+        if (refundedTransactionIds.contains(transactionId)) {
+            return rejectRefund(transactionId, method.getMethodName(), amount,
+                    "Transaction has already been refunded: " + transactionId);
+        }
+        if (!original.paymentMethod().equals(method.getMethodName())) {
+            return rejectRefund(transactionId, method.getMethodName(), amount,
+                    "Payment method does not match original transaction.");
+        }
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            return rejectRefund(transactionId, method.getMethodName(), amount,
+                    "Refund amount must be greater than zero.");
+        }
+        if (amount.compareTo(original.amount()) > 0) {
+            return rejectRefund(transactionId, method.getMethodName(), amount,
+                    "Refund amount exceeds original transaction amount of " + original.amount());
+        }
+
         try {
             PaymentReceipt receipt = refundable.refund(transactionId, amount);
+            refundedTransactionIds.add(transactionId);
             transactionHistory.add(receipt);
             System.out.println("REFUNDED: " + receipt.message());
             return receipt;
         } catch (PaymentProcessingException e) {
-            System.out.println("REFUND FAILED: " + e.getMessage());
-            return new PaymentReceipt(transactionId, method.getMethodName(), amount,
-                    PaymentStatus.FAILED, LocalDateTime.now(), e.getMessage());
+            return rejectRefund(transactionId, method.getMethodName(), amount, e.getMessage());
         }
+    }
+
+    private PaymentReceipt rejectRefund(String transactionId, String methodName, BigDecimal amount, String reason) {
+        System.out.println("REFUND REJECTED: " + reason);
+        return new PaymentReceipt(transactionId, methodName, amount,
+                PaymentStatus.FAILED, LocalDateTime.now(), reason);
     }
 
     public List<PaymentReceipt> getTransactionHistory() {

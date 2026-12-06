@@ -54,6 +54,50 @@ class PaymentProcessorTest {
     }
 
     @Test
+    void testRefundFailsForUnknownTransactionId() {
+        CardPayment card = new CardPayment("4111111111111234", "123", "12/28", new BigDecimal("5000"));
+        PaymentReceipt refundReceipt = processor.processRefund(card, "CARD-UNKNOWN1", new BigDecimal("500"));
+
+        assertEquals(PaymentStatus.FAILED, refundReceipt.status());
+        assertEquals(new BigDecimal("5000"), card.getAvailableBalance());
+    }
+
+    @Test
+    void testRefundFailsForFailedTransaction() {
+        CardPayment card = new CardPayment("4111111111111234", "123", "12/28", new BigDecimal("1000"));
+        PaymentReceipt failedPayment = processor.process(card, new BigDecimal("5000"));
+
+        assertEquals(PaymentStatus.FAILED, failedPayment.status());
+
+        PaymentReceipt refundReceipt = processor.processRefund(card, failedPayment.transactionId(), new BigDecimal("500"));
+        assertEquals(PaymentStatus.FAILED, refundReceipt.status());
+        assertEquals(new BigDecimal("1000"), card.getAvailableBalance());
+    }
+
+    @Test
+    void testRefundFailsWhenAmountExceedsOriginal() {
+        CardPayment card = new CardPayment("4111111111111234", "123", "12/28", new BigDecimal("5000"));
+        PaymentReceipt receipt = processor.process(card, new BigDecimal("1000"));
+
+        PaymentReceipt refundReceipt = processor.processRefund(card, receipt.transactionId(), new BigDecimal("1500"));
+        assertEquals(PaymentStatus.FAILED, refundReceipt.status());
+        assertEquals(new BigDecimal("4000"), card.getAvailableBalance());
+    }
+
+    @Test
+    void testDuplicateRefundIsRejected() {
+        CardPayment card = new CardPayment("4111111111111234", "123", "12/28", new BigDecimal("5000"));
+        PaymentReceipt receipt = processor.process(card, new BigDecimal("1500"));
+
+        PaymentReceipt firstRefund = processor.processRefund(card, receipt.transactionId(), new BigDecimal("500"));
+        assertEquals(PaymentStatus.REFUNDED, firstRefund.status());
+
+        PaymentReceipt secondRefund = processor.processRefund(card, receipt.transactionId(), new BigDecimal("500"));
+        assertEquals(PaymentStatus.FAILED, secondRefund.status());
+        assertEquals(new BigDecimal("4000"), card.getAvailableBalance());
+    }
+
+    @Test
     void testInvalidCardDetailsThrowsException() {
         CardPayment invalidCard = new CardPayment("12345", "12", "99/99", new BigDecimal("1000"));
         assertThrows(InvalidPaymentDetailsException.class, () -> invalidCard.pay(new BigDecimal("100")));
@@ -80,8 +124,7 @@ class PaymentProcessorTest {
         PaymentReceipt refundReceipt = processor.processRefund(cash, "CASH-001", new BigDecimal("100"));
 
         assertEquals(PaymentStatus.FAILED, refundReceipt.status());
-        assertTrue(refundReceipt.message().contains("does not support refunds")
-                || refundReceipt.message().contains("Refund not supported"));
+        assertTrue(refundReceipt.message().contains("Refund not supported"));
     }
 
     @Test
