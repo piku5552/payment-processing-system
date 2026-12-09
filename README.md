@@ -2,6 +2,14 @@
 
 A modular, object-oriented **Payment Processing System** built in Java (Maven) as part of the **Next Gen Software Hub** 16-Week Java Programming Internship.
 
+## Submission Deliverables
+| Deliverable | Location / Link |
+| :--- | :--- |
+| **Java Project Source** | [`src/main/java/com/ngsh/payment`](src/main/java/com/ngsh/payment) |
+| **UML Class Diagram** | [View Diagram Below](#uml-class-diagram) |
+| **Unit Test Suite (14 JUnit 5 Tests)** | [`PaymentProcessorTest.java`](src/test/java/com/ngsh/payment/PaymentProcessorTest.java) |
+| **Execution & Test Screenshots** | [`docs/screenshots/`](docs/screenshots) · [View Outputs Below](#execution-output--test-results) |
+
 ## Prerequisites
 - **Java 17 or higher** (compiled with `--release 17`, verified on Eclipse Temurin JDK 25)
 - **Apache Maven 3.8+**
@@ -91,3 +99,14 @@ mvn compile exec:java "-Dexec.mainClass=com.ngsh.payment.Main"
 ```bash
 mvn compile exec:java -Dexec.mainClass="com.ngsh.payment.Main"
 ```
+
+## Execution Output & Test Results
+
+### 1. Main Application Demo Output
+![Main Demo Output](docs/screenshots/main-demo-output.png)
+
+### 2. JUnit 5 Test Suite (14/14 Passing)
+![JUnit 5 Test Results](docs/screenshots/junit-test-results.png)
+
+### 3. Maven Build & Test Verification (`mvn clean test`)
+![Maven Clean Test Output](docs/screenshots/mvn-clean-test.png)
